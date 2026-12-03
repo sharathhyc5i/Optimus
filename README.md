@@ -104,8 +104,8 @@ Details: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - [x] Phase 0: docs, design system, brain design, ADRs
 - [x] Phase 1: skeleton and infrastructure (monorepo, Docker Compose, CI)
-- [ ] Phase 2: core chat, LLM router with failover, SSE streaming, auth
-- [ ] Phase 3: the brain (LangGraph, four memory types, reflection, memories screen)
+- [x] Phase 2: core chat, LLM router with failover, SSE streaming, auth
+- [x] Phase 3: the brain (LangGraph, four memory types, reflection, memories screen)
 - [ ] Phase 4: voice (STT, VAD, barge-in, streaming TTS)
 - [ ] Phase 5: living UI (3D orb, aura, onboarding, command palette)
 - [ ] Phase 6: tools and proactivity (search, weather, reminders, check-ins)

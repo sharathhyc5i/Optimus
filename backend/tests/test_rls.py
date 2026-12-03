@@ -80,3 +80,66 @@ async def test_cannot_insert_a_row_owned_by_someone_else(factory) -> None:  # ty
                 ),
                 {"c": str(alice_conversation), "u": str(alice)},
             )
+
+
+async def test_memories_are_isolated_by_rls(factory) -> None:  # type: ignore[no-untyped-def]
+    from datetime import UTC, datetime
+
+    from app.repositories.memory import MemoryRepository
+
+    alice, bob = uuid.uuid4(), uuid.uuid4()
+    now = datetime.now(UTC)
+    async with factory() as session:
+        await ChatRepository(session, alice).ensure_user()
+        await ChatRepository(session, bob).ensure_user()
+        await session.commit()
+    async with factory() as session:
+        await MemoryRepository(session, alice).insert(
+            "semantic",
+            "Alice private fact",
+            [0.0] * 383 + [1.0],
+            importance=5,
+            confidence=0.9,
+            source_message_id=None,
+            conversation_id=None,
+            now=now,
+        )
+        await session.commit()
+    async with factory() as session:
+        assert (
+            await MemoryRepository(session, bob).list_memories(
+                kind=None, pinned=None, limit=50, offset=0
+            )
+            == []
+        )
+    async with factory() as session:
+        # Raw SQL as Bob, with the repository filter removed, still sees nothing.
+        await session.execute(
+            text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(bob)}
+        )
+        count = (await session.execute(text("SELECT count(*) FROM memories"))).scalar_one()
+        assert count == 0
+
+
+async def test_memories_table_refuses_writes_for_another_user(factory) -> None:  # type: ignore[no-untyped-def]
+    alice, bob = uuid.uuid4(), uuid.uuid4()
+    async with factory() as session:
+        await ChatRepository(session, alice).ensure_user()
+        await ChatRepository(session, bob).ensure_user()
+        await session.commit()
+    with pytest.raises(DBAPIError):
+        async with factory() as session:
+            await session.execute(
+                text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(bob)}
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO memories (id, user_id, type, content, embedding, importance, "
+                    "confidence, pinned, created_at, last_accessed_at, last_confirmed_at) "
+                    "VALUES (gen_random_uuid(), :owner, 'semantic', 'forged', "
+                    "(SELECT array_fill(0.0::float4, ARRAY[384])::vector), 5, 0.5, false, "
+                    "now(), now(), now())"
+                ),
+                {"owner": str(alice)},
+            )
+            await session.commit()

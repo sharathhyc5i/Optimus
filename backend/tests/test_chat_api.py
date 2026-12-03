@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from fastapi.testclient import TestClient
 from tests.conftest import auth_header
-from tests.fakes import ScriptedLLM
+from tests.fakes import ScriptedLLM, reply_calls
 
 
 def parse_sse(body: str) -> list[tuple[str, dict[str, object]]]:
@@ -72,7 +72,7 @@ def test_second_turn_sends_history_to_the_model(make_client: Callable[..., TestC
     llm.tokens = ["Second."]
     stream(client, headers, {"message": "two", "conversation_id": conversation_id})
 
-    sent = llm.calls[-1]
+    sent = reply_calls(llm.calls)[-1]
     assert sent[0].role == "system"
     assert [m.content for m in sent[1:]] == ["one", "First.", "two"]
 
@@ -81,7 +81,7 @@ def test_system_prompt_uses_selected_mode(make_client: Callable[..., TestClient]
     llm = ScriptedLLM(["ok"])
     client = make_client(llm=llm)
     stream(client, auth_header(client), {"message": "review my code", "mode": "colleague"})
-    assert "Mode: Colleague" in llm.calls[-1][0].content
+    assert "Mode: Colleague" in reply_calls(llm.calls)[-1][0].content
 
 
 def test_all_providers_down_yields_friendly_error(make_client: Callable[..., TestClient]) -> None:

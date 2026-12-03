@@ -57,6 +57,7 @@ def settings() -> Settings:
         rate_limit_per_ip_per_minute=10_000,
         rate_limit_per_user_per_minute=20,
         llm_provider_order="groq",
+        reflection_mode="inline",
         _env_file=None,  # type: ignore[call-arg]
     )
 
