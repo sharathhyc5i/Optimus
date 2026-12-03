@@ -147,3 +147,76 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Streamed tokens: a short fade from slightly blurred to sharp. */
+.token-in {
+  display: inline;
+  animation: token-in 220ms var(--ease-out) both;
+}
+
+@keyframes token-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* Thinking skeleton. */
+.shimmer {
+  background: linear-gradient(100deg, var(--glass) 30%, var(--glass-strong) 50%, var(--glass) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.prose-optimus p + p {
+  margin-top: 0.75em;
+}
+
+.prose-optimus code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  background: var(--glass);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+}
+
+.prose-optimus pre {
+  overflow-x: auto;
+  background: var(--glass);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  margin: 0.75em 0;
+}
+
+.prose-optimus pre code {
+  background: none;
+  padding: 0;
+}
+
+.prose-optimus ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.prose-optimus ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+
+.prose-optimus a {
+  color: var(--accent);
+  text-decoration: underline;
+}

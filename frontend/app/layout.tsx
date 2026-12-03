@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 
 import "./globals.css";
 
+import { Providers } from "./providers";
+
 export const metadata: Metadata = {
   title: { default: "Optimus", template: "%s · Optimus" },
   description:
@@ -27,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body className="grain">
         <div className="aurora" aria-hidden="true" />
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
