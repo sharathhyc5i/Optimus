@@ -32,3 +32,17 @@ def test_production_accepts_safe_config() -> None:
         _env_file=None,  # type: ignore[call-arg]
     )
     assert s.app_env == "production"
+
+
+def test_list_settings_parse_from_real_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Regression: pydantic-settings must not JSON-decode comma-separated env values.
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "http://a.test,http://b.test")
+    monkeypatch.setenv("LLM_PROVIDER_ORDER", "Groq, ollama")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.cors_allowed_origins == ["http://a.test", "http://b.test"]
+    assert s.llm_provider_order == ["groq", "ollama"]
+
+
+def test_unknown_provider_rejected() -> None:
+    with pytest.raises(ValidationError, match="Unknown LLM providers"):
+        Settings(llm_provider_order="groq,made-up", _env_file=None)  # type: ignore[call-arg]
