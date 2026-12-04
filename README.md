@@ -51,12 +51,12 @@ Backend: Python 3.12, FastAPI, Pydantic v2, LangGraph, LiteLLM, SQLAlchemy 2.0 (
 ## Run locally in 3 commands
 
 ```bash
-git clone https://github.com/sharathhy/OptimusAssitant.git && cd OptimusAssitant
+git clone https://github.com/sharathhyc5i/Optimus.git && cd Optimus
 cp .env.example .env
 docker compose up
 ```
 
-> These commands work from Phase 1 onwards. Phase 0 is docs only.
+> These commands work from Phase 1 onwards.
 
 ## Environment variables
 
@@ -103,7 +103,7 @@ Details: [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Roadmap
 
 - [x] Phase 0: docs, design system, brain design, ADRs
-- [ ] Phase 1: skeleton and infrastructure (monorepo, Docker Compose, CI)
+- [x] Phase 1: skeleton and infrastructure (monorepo, Docker Compose, CI)
 - [ ] Phase 2: core chat, LLM router with failover, SSE streaming, auth
 - [ ] Phase 3: the brain (LangGraph, four memory types, reflection, memories screen)
 - [ ] Phase 4: voice (STT, VAD, barge-in, streaming TTS)

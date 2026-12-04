@@ -1,16 +1,15 @@
 # CLAUDE.md: Project memory for AI coding agents
 
 ## Project
-Optimus (repo: github.com/sharathhy/OptimusAssitant): a production-ready AI companion (Friend / Colleague / Assistant modes) with long-term memory, voice, and a living animated UI. Free-first stack.
+Optimus (repo: github.com/sharathhyc5i/Optimus): a production-ready AI companion (Friend / Colleague / Assistant modes) with long-term memory, voice, and a living animated UI. Free-first stack.
 
 ## Commands
-- Dev (all):        docker compose up
-- Frontend:         cd frontend && pnpm dev | pnpm test | pnpm lint | pnpm typecheck | pnpm e2e
-- Backend:          cd backend && uv run fastapi dev app/main.py | uv run pytest | uv run ruff check . | uv run mypy app
-- Migrations:       cd backend && uv run alembic revision --autogenerate -m "msg" && uv run alembic upgrade head
-- Evals:            cd backend && uv run pytest tests/evals -m evals
-
-(Commands marked above become real in Phase 1. Until then, this file describes the target state.)
+- Dev (all):        docker compose up   (db, redis, api, web; add `--profile local-llm` for Ollama)
+- Frontend:         cd frontend && pnpm dev | pnpm test | pnpm lint | pnpm typecheck | pnpm build | pnpm e2e
+- Backend:          cd backend && uv run uvicorn app.main:create_app --factory --reload | uv run pytest | uv run ruff check . | uv run mypy app
+- Migrations:       cd backend && uv run alembic revision -m "msg" && uv run alembic upgrade head
+- Evals:            cd backend && uv run pytest -m evals   (needs live provider keys; not run in plain CI)
+- Tests need local Postgres (pgvector) and Redis: `docker compose up -d db redis`, or set TEST_DATABASE_URL / TEST_REDIS_URL.
 
 ## Architecture (short)
 Next.js (App Router) -> SSE/WS -> FastAPI -> LangGraph brain -> LiteLLM router (Groq -> Gemini -> OpenRouter -> Ollama)
@@ -34,6 +33,6 @@ See ARCHITECTURE.md and docs/BRAIN.md.
 - Keep secrets out of code, logs, prompts and test fixtures.
 
 ## Current status
-- **Phase 0 (docs):** in progress on branch `phase-0-docs`. Docs written, awaiting push and approval.
-- **Next:** Phase 1 (skeleton & infrastructure) on branch `phase-1-skeleton`, after Phase 0 is approved and merged.
-- **Known issues:** none yet. The repo has no app code.
+- **Phase 0 (docs):** done. PR #1 (`phase-0-docs`).
+- **Phase 1 (skeleton):** done on `phase-1-skeleton`. Backend: config validation, JSON logs, request IDs, body limits, `/health` `/ready` `/metrics`, Alembic baseline (pgvector), 10 pytest tests. Frontend: Next.js 16 App Router, Tailwind v4 with design tokens, reduced-motion hook, 7 Vitest tests, production build. CI, Dockerfiles, docker-compose.
+- **Known issues:** Alembic `target_metadata` is None until Phase 2 adds models. Docker images were not built in the sandbox (no Docker daemon); compose validated only.
