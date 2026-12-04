@@ -26,7 +26,21 @@ Changing the SSE event contract or the response shapes below requires an ADR and
 }
 ```
 
-## 2. Chat
+## 2. Auth (Phase 2)
+
+### `POST /api/v1/auth/dev-session`
+
+Creates an anonymous local user and returns a bearer token. Only available when `AUTH_DEV_SESSION_ENABLED=true`; otherwise `404`. Refused in production by config validation.
+
+Response: `{ "access_token", "token_type": "bearer", "expires_in", "user_id" }`.
+
+### `GET /api/v1/me`
+
+Returns `{ "id" }` for the bearer token's user.
+
+Tokens are HS256 JWTs with `sub`, `aud` and `exp`. The signing secret is `AUTH_SECRET`. In production, set it to the Supabase JWT secret so tokens issued by Supabase Auth are accepted.
+
+## 3. Chat
 
 ### `POST /api/v1/chat/stream`
 
@@ -48,13 +62,17 @@ Request:
 - `mode` is optional. If omitted, the user's preference is used.
 - Max `message` length: 8,000 characters.
 
-Response: `text/event-stream`. See section 3 for the event contract.
+Response: `text/event-stream`. See section 4 for the event contract.
 
 Status codes: `200` stream started (errors after start arrive as `error` events), `400` invalid body, `401` unauthenticated, `413` body too large, `429` rate limited.
 
-## 3. SSE event contract
+## 4. SSE event contract
 
 Each event has a name (`event:`) and a JSON `data:` payload. Every payload includes `turn_id` and `seq` (monotonically increasing per turn, for reconnect and ordering).
+
+**Implemented so far:** `orb_state`, `token`, `done`, `error`. The other events in the table are reserved and arrive in the phase that builds them (`memory_*` in Phase 3, `tool_*` and `emotion` in Phases 3 and 6). Clients ignore unknown event names.
+
+Error codes emitted on `error`: `all-providers-failed` (retryable), `stream-interrupted` (retryable), `conversation-not-found` (not retryable; the same response is used whether the conversation is missing or belongs to someone else).
 
 | Event | Payload | When |
 |---|---|---|
@@ -92,7 +110,7 @@ event: done
 data: {"turn_id":"t1","seq":6,"conversation_id":"c1","message_id":"msg1","provider":"groq"}
 ```
 
-## 4. Voice
+## 5. Voice
 
 ### `POST /api/v1/voice/stt`
 
@@ -116,13 +134,13 @@ Full-duplex voice (Pipecat or LiveKit Agents). Disabled by default. Returns `404
 - Client sends binary PCM16 frames at 16kHz mono, plus JSON control messages `{ "type": "start" | "stop" | "interrupt" }`.
 - Server sends binary audio frames plus JSON events with the same names as section 3.
 
-## 5. Conversations
+## 6. Conversations
 
 ### `GET /api/v1/conversations`
 
-Lists the user's conversations, newest first.
+Lists the user's conversations, newest first. Phase 2 implements `limit` and `cursor`; `q` (title search) arrives later.
 
-Query: `limit`, `cursor`, `q` (optional title search).
+Query: `limit` (default 20, max 100), `cursor` (ISO timestamp from `next_cursor`).
 Response: `{ "items": [{ "id", "title", "mode", "created_at", "updated_at", "message_count" }], "next_cursor": string | null }`.
 
 ### `GET /api/v1/conversations/{id}`
@@ -137,7 +155,7 @@ Status codes: `404` if the conversation does not exist or belongs to another use
 
 Deletes a conversation and its messages. Episodic memories derived from it are kept unless the user also deletes them.
 
-## 6. Memories
+## 7. Memories
 
 Memory object:
 
@@ -178,7 +196,7 @@ Returns the user's memories and conversations as one JSON document. `Content-Dis
 
 Wipes all memories and conversations for the user. Requires body `{ "confirm": "DELETE ALL" }`. Response `202` (executed by a job). Audited.
 
-## 7. Check-ins
+## 8. Check-ins
 
 ### `GET /api/v1/checkins`
 
@@ -189,7 +207,7 @@ Response: `{ "items": [{ "id", "due_at", "prompt", "source_memory_id", "status":
 
 Body: `{ "status": "done" | "dismissed" }`. Response: the updated check-in.
 
-## 8. Preferences
+## 9. Preferences
 
 ### `PATCH /api/v1/me/preferences`
 
@@ -213,7 +231,7 @@ Response: the full preferences object. Validation: `mode` in the enum; `speed` b
 
 Returns the current user's profile and preferences.
 
-## 9. Health and operations
+## 10. Health and operations
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
@@ -221,6 +239,6 @@ Returns the current user's profile and preferences.
 | `GET /ready` | none | Readiness. Checks Postgres and Redis. Returns `503` when a dependency is down. |
 | `GET /metrics` | token (`METRICS_TOKEN`) | Prometheus / OpenTelemetry metrics. Never public. |
 
-## 10. Versioning
+## 11. Versioning
 
 The API is `v1`. Breaking changes create `v2` and keep `v1` for at least one release. Additive changes (new optional fields, new event types) are allowed in `v1`; clients must ignore unknown fields and unknown event names.

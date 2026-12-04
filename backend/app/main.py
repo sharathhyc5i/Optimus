@@ -18,10 +18,13 @@ from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.api.v1.router import api_router
 from app.api.v1.routers import health
 from app.core.config import Settings, get_settings
 from app.core.db import create_engine, create_session_factory
+from app.core.errors import ProblemError, problem_response
 from app.core.logging import configure_logging, request_id_ctx
+from app.services.llm_router import LiteLLMRouter, LLMClient
 
 logger = logging.getLogger("app.request")
 
@@ -34,7 +37,7 @@ class AppState:
     redis: Redis
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, llm: LLMClient | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
@@ -47,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
         app.state.settings = settings
         app.state.db = state
+        app.state.llm = llm or LiteLLMRouter(settings, state.redis)
         logger.info("startup", extra={"app_env": settings.app_env})
         try:
             yield
@@ -112,7 +116,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request_id_ctx.get() or "",
         )
 
+    @app.exception_handler(ProblemError)
+    async def problem(request: Request, exc: ProblemError) -> JSONResponse:
+        return problem_response(request, exc)
+
     app.include_router(health.router)
+    app.include_router(api_router)
     return app
 
 

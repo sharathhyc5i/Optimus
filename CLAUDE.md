@@ -34,5 +34,6 @@ See ARCHITECTURE.md and docs/BRAIN.md.
 
 ## Current status
 - **Phase 0 (docs):** done. PR #1 (`phase-0-docs`).
-- **Phase 1 (skeleton):** done on `phase-1-skeleton`. Backend: config validation, JSON logs, request IDs, body limits, `/health` `/ready` `/metrics`, Alembic baseline (pgvector), 10 pytest tests. Frontend: Next.js 16 App Router, Tailwind v4 with design tokens, reduced-motion hook, 7 Vitest tests, production build. CI, Dockerfiles, docker-compose.
-- **Known issues:** Alembic `target_metadata` is None until Phase 2 adds models. Docker images were not built in the sandbox (no Docker daemon); compose validated only.
+- **Phase 1 (skeleton):** done, PR #2 (`phase-1-skeleton`). Backend: config validation, JSON logs, request IDs, body limits, `/health` `/ready` `/metrics`, Alembic baseline (pgvector), 10 pytest tests. Frontend: Next.js 16 App Router, Tailwind v4 with design tokens, reduced-motion hook, 7 Vitest tests, production build. CI, Dockerfiles, docker-compose.
+- **Phase 2 (chat):** done on `phase-2-chat`. JWT auth with a dev session, RLS-protected conversations and messages (ADR 0006), LiteLLM failover router with Redis cooldowns, SSE chat stream, per-user and per-IP rate limits, conversation list/detail/delete, streaming chat UI with markdown. 52 backend and 29 frontend tests.
+- **Known issues:** Docker images were not built in the sandbox (no Docker daemon); compose validated only. Real provider calls were not verified: the sandbox cannot reach LLM providers. The router was verified against a local Ollama-compatible server and a blocked Groq key (real failover on connection error).

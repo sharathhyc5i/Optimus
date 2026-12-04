@@ -1,7 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 import "@testing-library/dom";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
+
+beforeEach(() => {
+  stubMatchMedia(false);
+  // jsdom does not implement layout APIs used for auto-scrolling.
+  Element.prototype.scrollIntoView = vi.fn();
+});
 
 afterEach(() => {
   cleanup();
