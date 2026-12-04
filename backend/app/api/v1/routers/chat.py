@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 
 from app.api.deps import (
     CurrentUser,
@@ -14,6 +15,8 @@ from app.api.deps import (
 from app.core.errors import ProblemError
 from app.schemas.chat import ChatStreamRequest
 from app.services.chat import TurnRequest, stream_turn
+from app.services.embeddings import Embedder
+from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
@@ -41,6 +44,8 @@ async def chat_stream(
             detail=f"Limit is {settings.chat_max_message_chars} characters.",
         )
     llm = request.app.state.llm
+    embedder: Embedder = request.app.state.embedder
+    arq_pool: ArqRedis | None = request.app.state.arq
     turn = TurnRequest(
         user_id=_owner(user),
         message=body.message.strip(),
@@ -51,7 +56,9 @@ async def chat_stream(
         settings=settings,
         session_factory=session_factory,
         llm=llm,
+        embedder=embedder,
         request=turn,
+        enqueue_reflection=_enqueuer(arq_pool),
     )
     return StreamingResponse(
         stream,
@@ -62,3 +69,13 @@ async def chat_stream(
 
 def _owner(user: CurrentUser) -> uuid.UUID:
     return user.id
+
+
+def _enqueuer(pool: ArqRedis | None) -> Callable[[dict[str, str]], Awaitable[None]] | None:
+    if pool is None:
+        return None
+
+    async def enqueue(payload: dict[str, str]) -> None:
+        await pool.enqueue_job("reflect_turn", payload)
+
+    return enqueue

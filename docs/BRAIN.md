@@ -200,3 +200,30 @@ A short paragraph (max 150 words) rebuilt nightly from the top semantic and proc
 - Deleted memories are excluded from recall immediately and hard-deleted within 30 days.
 - The export endpoint returns memories and conversations as JSON.
 - Retention setting: `keep_forever` (default) or `N_days`, enforced by the nightly job.
+
+
+## Phase 3 implementation notes
+
+These notes record what Phase 3 ships and where it deliberately differs from the contract above.
+
+- **Perception is rule-based.** `app/brain/perception.py` classifies intent, urgency, emotion
+  and mode-switch requests with keyword rules. It runs every turn, so it is instant and
+  deterministic. An LLM classifier can replace the emotion part later behind the same type.
+- **Working memory comes from Postgres, not Redis, in Phase 3.** The last N messages are read
+  from the `messages` table. Redis holds rate limits, LLM cooldowns and the ARQ queue only.
+- **Recall** embeds the user message, takes the top vector and keyword candidates from
+  `memories` (RLS-scoped), scores them with the weighted formula in `memory_scoring.py`
+  (similarity, recency, importance, all multiplied by confidence), and adds every pinned or
+  procedural rule up to `MEMORY_PROCEDURAL_LIMIT`.
+- **Reflection** runs after the reply, never before it. The extraction call returns JSON that
+  is validated by Pydantic; invalid output is logged and dropped. Dedupe uses the 0.92
+  threshold (confirm, do not duplicate). Conflicts use the 0.75 threshold together with the
+  `supersedes_similar` flag from the extraction, and the old memory is marked superseded.
+- **Execution.** `REFLECTION_MODE=arq` (default) enqueues `reflect_turn` for the `worker`
+  service; `inline` runs it in-process (tests and demos). Both call `reflect_exchange`.
+- **Deferred to later phases:** the LangGraph graph (Phase 3 uses explicit steps in
+  `app/brain/turn.py` with the same boundaries, so moving them into a graph is mechanical);
+  the guard node (Phase 7); the `memory_recalled`, `memory_saved`, `emotion` and `tool_*` SSE
+  events (they need the event contract change approved first, see docs/API.md); the
+  `summarise_idle_conversations` and `consolidate_nightly` ARQ jobs; the frontend memories
+  screen and remembered chip.

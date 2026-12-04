@@ -1,21 +1,25 @@
-"""Runs one chat turn: persist the user message, stream the reply, persist the answer.
+"""Runs one chat turn: recall memory, persist the user message, stream the reply, persist it,
+then hand the exchange to reflection (worker or inline).
 
-Phase 2 uses the LLM router directly. Phase 3 replaces the body with the LangGraph brain
-while keeping this event contract.
+The SSE event contract is unchanged from Phase 2 (see docs/API.md).
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 
 from app.api.v1.sse import TurnEvents
 from app.brain.persona import build_system_prompt
+from app.brain.turn import memory_block, recall, reflect_exchange
 from app.core.config import Settings
 from app.repositories.chat import ChatRepository
+from app.repositories.memory import MemoryRepository
+from app.services.embeddings import Embedder
 from app.services.llm_router import (
     AllProvidersFailedError,
     ChatMessage,
@@ -43,7 +47,9 @@ async def stream_turn(
     settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
     llm: LLMClient,
+    embedder: Embedder,
     request: TurnRequest,
+    enqueue_reflection: Callable[[dict[str, str]], Awaitable[None]] | None = None,
 ) -> AsyncIterator[str]:
     turn = TurnEvents(turn_id=uuid.uuid4().hex)
     yield turn.frame("orb_state", state="thinking")
@@ -65,13 +71,21 @@ async def stream_turn(
                 return
         if conversation is None:
             conversation = await repo.create_conversation(mode=request.mode)
-        await repo.append_message(conversation, "user", request.message)
+        user_message = await repo.append_message(conversation, "user", request.message)
         history = await repo.recent_messages(conversation.id, settings.chat_history_turns)
         conversation_id = conversation.id
+        user_message_id = user_message.id
+        now = datetime.now(UTC)
+        memory_session = MemoryRepository(session, request.user_id)
+        recalled = await recall(memory_session, embedder, settings, request.message, now)
         await session.commit()
 
+    system_parts = [build_system_prompt(request.mode)]
+    block = memory_block(recalled)
+    if block is not None:
+        system_parts.append(block)
     messages = [
-        ChatMessage(role="system", content=build_system_prompt(request.mode)),
+        ChatMessage(role="system", content="\n\n".join(system_parts)),
         *(ChatMessage(role=m.role, content=m.content) for m in history),
     ]
 
@@ -117,3 +131,25 @@ async def stream_turn(
         message_id=str(saved.id),
         provider=provider,
     )
+
+    payload = {
+        "user_id": str(request.user_id),
+        "conversation_id": str(conversation_id),
+        "source_message_id": str(user_message_id),
+        "user_text": request.message,
+        "assistant_text": reply,
+    }
+    if enqueue_reflection is not None and settings.reflection_mode == "arq":
+        await enqueue_reflection(payload)
+    else:
+        await reflect_exchange(
+            session_factory=session_factory,
+            llm=llm,
+            embedder=embedder,
+            settings=settings,
+            user_id=request.user_id,
+            conversation_id=conversation_id,
+            source_message_id=user_message_id,
+            user_text=request.message,
+            assistant_text=reply,
+        )

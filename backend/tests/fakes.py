@@ -83,3 +83,11 @@ class FakeCompletion:
             _, tokens, exc = outcome
             return _chunks(tokens, exc)
         return _chunks(outcome, None)
+
+
+REFLECTION_PROMPT_START = "You extract durable memories"
+
+
+def reply_calls(calls: list[list[ChatMessage]]) -> list[list[ChatMessage]]:
+    """Drop the reflection (extraction) calls so tests can assert on the reply calls only."""
+    return [call for call in calls if not call[0].content.startswith(REFLECTION_PROMPT_START)]

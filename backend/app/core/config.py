@@ -73,9 +73,41 @@ class Settings(BaseSettings):
     chat_max_message_chars: int = Field(default=8_000, ge=1)
     default_mode: Literal["friend", "colleague", "assistant"] = "friend"
 
+    # ---- Brain: embeddings and memory -------------------------------------------
+    embedding_provider: Literal["hashing", "ollama"] = "hashing"
+    embedding_model: str = "nomic-embed-text"
+    embedding_dimensions: int = Field(default=384, ge=8, le=4096)
+    memory_top_k: int = Field(default=5, ge=1, le=20)
+    memory_procedural_limit: int = Field(default=5, ge=0, le=20)
+    memory_weight_similarity: float = Field(default=0.6, ge=0)
+    memory_weight_recency: float = Field(default=0.2, ge=0)
+    memory_weight_importance: float = Field(default=0.2, ge=0)
+    memory_recency_decay_per_hour: float = Field(default=0.995, gt=0, le=1)
+    memory_episodic_decay_per_hour: float = Field(default=0.999, gt=0, le=1)
+    memory_dedupe_threshold: float = Field(default=0.92, gt=0, le=1)
+    memory_conflict_threshold: float = Field(default=0.75, gt=0, le=1)
+    episode_idle_minutes: int = Field(default=30, ge=5)
+    # "arq" sends reflection to the worker process; "inline" runs it in-process (tests, demos).
+    reflection_mode: Literal["arq", "inline"] = "arq"
+
     # ---- Observability -----------------------------------------------------------
     metrics_token: SecretStr | None = None
     sentry_dsn: str | None = None
+
+    @model_validator(mode="after")
+    def _check_embedding_dimensions(self) -> Settings:
+        # The vector column is created by migration 0003 with this size. Changing it needs a new
+        # migration and a re-embed job (see ADR 0007).
+        if self.embedding_dimensions != 384:
+            raise ValueError("EMBEDDING_DIMENSIONS must be 384 in this release (see ADR 0007)")
+        if (
+            self.memory_weight_similarity
+            + self.memory_weight_recency
+            + self.memory_weight_importance
+            <= 0
+        ):
+            raise ValueError("memory ranking weights must not all be zero")
+        return self
 
     @field_validator("llm_provider_order", mode="before")
     @classmethod

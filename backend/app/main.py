@@ -12,6 +12,8 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from arq import create_pool
+from arq.connections import RedisSettings
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -24,6 +26,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import create_engine, create_session_factory
 from app.core.errors import ProblemError, problem_response
 from app.core.logging import configure_logging, request_id_ctx
+from app.services.embeddings import build_embedder
 from app.services.llm_router import LiteLLMRouter, LLMClient
 
 logger = logging.getLogger("app.request")
@@ -51,10 +54,16 @@ def create_app(settings: Settings | None = None, *, llm: LLMClient | None = None
         app.state.settings = settings
         app.state.db = state
         app.state.llm = llm or LiteLLMRouter(settings, state.redis)
+        app.state.embedder = build_embedder(settings)
+        app.state.arq = None
+        if settings.reflection_mode == "arq":
+            app.state.arq = await create_pool(RedisSettings.from_dsn(settings.redis_url))
         logger.info("startup", extra={"app_env": settings.app_env})
         try:
             yield
         finally:
+            if app.state.arq is not None:
+                await app.state.arq.aclose()
             await state.redis.aclose()
             await engine.dispose()
             logger.info("shutdown")
