@@ -38,6 +38,7 @@ build/
 
 # ---- ML model weights and local data ----
 models/
+!backend/app/models/
 *.onnx
 *.safetensors
 *.gguf
